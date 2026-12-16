@@ -492,10 +492,26 @@ pub const P3App = struct {
 //
 // P³ Engine — запускаемый бинарник. Больше НЕ библиотека.
 
+const ENGINE_VERSION = "1.0.0";
+
 pub fn main() !void {
     var gpa = std.heap.GeneralPurposeAllocator(.{}){};
     defer _ = gpa.deinit();
     const allocator = gpa.allocator();
+
+    var args = try std.process.argsWithAllocator(allocator);
+    defer args.deinit();
+    _ = args.skip();
+    while (args.next()) |arg| {
+        if (std.mem.eql(u8, arg, "--version") or std.mem.eql(u8, arg, "-v")) {
+            std.debug.print("P³ Engine {s}\n", .{ENGINE_VERSION});
+            return;
+        }
+        if (std.mem.eql(u8, arg, "--help") or std.mem.eql(u8, arg, "-h")) {
+            std.debug.print("P³ Engine {s}\nUsage: p3-engine [--version] [--help]\n", .{ENGINE_VERSION});
+            return;
+        }
+    }
 
     const config = AppConfig{
         .window_width = 1280,

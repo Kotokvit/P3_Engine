@@ -1,0 +1,51 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  package-linux:
+    name: Package Linux x86-64
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Zig
+        uses: mlugg/setup-zig@v1
+        with:
+          version: 0.14.0
+
+      - name: Run release validation
+        run: zig build release --summary all
+
+      - name: Build headless release binaries
+        run: |
+          zig build -Doptimize=ReleaseSafe p3
+          zig build -Doptimize=ReleaseSafe arena-bench
+          zig build -Doptimize=ReleaseSafe closed-loop
+          zig build -Doptimize=ReleaseSafe race-bench
+          zig build -Doptimize=ReleaseSafe obj-demo
+
+      - name: Package artifacts
+        run: |
+          mkdir -p dist
+          cp zig-out/bin/p3-engine dist/
+          cp zig-out/bin/p3-arena-bench dist/
+          cp zig-out/bin/p3-closed-loop dist/
+          cp zig-out/bin/p3-race-bench dist/
+          cp zig-out/bin/p3-obj-demo dist/
+          cp README.md CHANGELOG.md LICENSE dist/ 2>/dev/null || true
+          cp RELEASE.md dist/
+          tar -C dist -czf "P3-Engine-${GITHUB_REF_NAME}-linux-x86-64.tar.gz" .
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: P3-Engine-${{ github.ref_name }}-linux-x86-64.tar.gz
+          generate_release_notes: true

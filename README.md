@@ -2,6 +2,8 @@
 
 **Проективный 3-мерный геометрический движок на Zig.**
 
+**Версия:** 1.0.0
+
 Переписываем O3DE (Open 3D Engine, 1.5M строк C++) с нуля — не «легковесный движок», а полный AAA-движок, где математика и типы переписаны через проективную геометрию P³.
 
 > Принцип: **убивать и жрать и рождать новое.**
@@ -136,6 +138,16 @@ zig fetch --save=zgpu https://github.com/zig-gamedev/zig-gamedev/archive/refs/he
 # Тогда раскомментировать GPU-блок в build.zig и:
 zig build p3               # собрать запускаемый бинарник
 ```
+
+### Release validation
+
+```bash
+zig build release --summary all  # full tests + headless engine build
+./zig-out/bin/p3-engine --version
+./zig-out/bin/p3-engine --help
+```
+
+Процесс публикации GitHub Release описан в [RELEASE.md](RELEASE.md); изменения релизов — в [CHANGELOG.md](CHANGELOG.md).
 
 ---
 

@@ -32,82 +32,82 @@ pub fn build(b: *std.Build) void {
 
     // --- All P³ library modules (no external deps) ---
     const lib_modules = .{
-        .{ "kernel",      "src/p3_kernel.zig" },
-        .{ "idempotent",  "src/p3_idempotent.zig" },
-        .{ "geodesic",    "src/p3_geodesic.zig" },
-        .{ "bridge",      "src/p3_bridge.zig" },
-        .{ "crossratio",  "src/p3_crossratio.zig" },
-        .{ "safety",      "src/p3_safety.zig" },
-        .{ "gpu",         "src/p3_gpu.zig" },
-        .{ "raylib",      "src/p3_raylib.zig" },
-        .{ "quaternion",  "src/p3_quaternion.zig" },
-        .{ "scale",       "src/p3_scale.zig" },
-        .{ "invariant",   "src/p3_invariant.zig" },
-        .{ "algebra",     "src/p3_algebra.zig" },
-        .{ "ecs",         "src/p3_ecs.zig" },
-        .{ "scene",       "src/p3_scene.zig" },
-        .{ "physics",     "src/p3_physics.zig" },
-        .{ "serial",      "src/p3_serial.zig" },
-        .{ "io",          "src/p3_io.zig" },
-        .{ "jobs",        "src/p3_jobs.zig" },
-        .{ "rhi",         "src/p3_rhi.zig" },
-        .{ "renderer",    "src/p3_renderer.zig" },
+        .{ "kernel", "src/p3_kernel.zig" },
+        .{ "idempotent", "src/p3_idempotent.zig" },
+        .{ "geodesic", "src/p3_geodesic.zig" },
+        .{ "bridge", "src/p3_bridge.zig" },
+        .{ "crossratio", "src/p3_crossratio.zig" },
+        .{ "safety", "src/p3_safety.zig" },
+        .{ "gpu", "src/p3_gpu.zig" },
+        .{ "raylib", "src/p3_raylib.zig" },
+        .{ "quaternion", "src/p3_quaternion.zig" },
+        .{ "scale", "src/p3_scale.zig" },
+        .{ "invariant", "src/p3_invariant.zig" },
+        .{ "algebra", "src/p3_algebra.zig" },
+        .{ "ecs", "src/p3_ecs.zig" },
+        .{ "scene", "src/p3_scene.zig" },
+        .{ "physics", "src/p3_physics.zig" },
+        .{ "serial", "src/p3_serial.zig" },
+        .{ "io", "src/p3_io.zig" },
+        .{ "jobs", "src/p3_jobs.zig" },
+        .{ "rhi", "src/p3_rhi.zig" },
+        .{ "renderer", "src/p3_renderer.zig" },
         // Phase 9: Full O3DE math port (Vec2/3/4, Mat3x3/4x4, Quat, Transform, Aabb, Plane, Frustum, Color, Uuid, Random)
-        .{ "math",        "src/p3_math.zig" },
+        .{ "math", "src/p3_math.zig" },
         // Phase 8A: Projective & Field Dynamics (causal spacetime, poler operators, dispersive boundary optics, PGA)
-        .{ "causal",      "src/p3_causal.zig" },
-        .{ "poler",       "src/p3_poler.zig" },
-        .{ "null_fluid",  "src/p3_null_fluid.zig" },
-        .{ "pga",         "src/p3_pga.zig" },
+        .{ "causal", "src/p3_causal.zig" },
+        .{ "poler", "src/p3_poler.zig" },
+        .{ "null_fluid", "src/p3_null_fluid.zig" },
+        .{ "pga", "src/p3_pga.zig" },
         // Phase 8B: GUI from O3DE LyShine (transform, layout, canvas, draw)
         .{ "ui_transform", "src/p3_ui_transform.zig" },
-        .{ "ui_layout",   "src/p3_ui_layout.zig" },
-        .{ "ui_canvas",   "src/p3_ui_canvas.zig" },
-        .{ "ui_draw",     "src/p3_ui_draw.zig" },
+        .{ "ui_layout", "src/p3_ui_layout.zig" },
+        .{ "ui_canvas", "src/p3_ui_canvas.zig" },
+        .{ "ui_draw", "src/p3_ui_draw.zig" },
         // Phase 8C: GUI Interactables from O3DE LyShine (full port)
         .{ "ui_interactable", "src/p3_ui_interactable.zig" },
-        .{ "ui_button",       "src/p3_ui_button.zig" },
-        .{ "ui_image",        "src/p3_ui_image.zig" },
-        .{ "ui_text",         "src/p3_ui_text.zig" },
-        .{ "ui_scroll",       "src/p3_ui_scroll.zig" },
-        .{ "ui_dragdrop",     "src/p3_ui_dragdrop.zig" },
-        .{ "ui_animation",    "src/p3_ui_animation.zig" },
-        .{ "ui_navigation",   "src/p3_ui_navigation.zig" },
-        .{ "ui_render",       "src/p3_ui_render.zig" },
-        .{ "ui_raylib",       "src/p3_ui_raylib.zig" },
+        .{ "ui_button", "src/p3_ui_button.zig" },
+        .{ "ui_image", "src/p3_ui_image.zig" },
+        .{ "ui_text", "src/p3_ui_text.zig" },
+        .{ "ui_scroll", "src/p3_ui_scroll.zig" },
+        .{ "ui_dragdrop", "src/p3_ui_dragdrop.zig" },
+        .{ "ui_animation", "src/p3_ui_animation.zig" },
+        .{ "ui_navigation", "src/p3_ui_navigation.zig" },
+        .{ "ui_render", "src/p3_ui_render.zig" },
+        .{ "ui_raylib", "src/p3_ui_raylib.zig" },
         // Phase 8D: CORDIC + Tensor (math foundation for P³)
-        .{ "cordic",       "src/p3_cordic.zig" },
-        .{ "tensor",       "src/p3_tensor.zig" },
+        .{ "cordic", "src/p3_cordic.zig" },
+        .{ "tensor", "src/p3_tensor.zig" },
         // Phase 10: UE Math port (DualQuat, SH, PolyRoot, Sobol/Halton, Archetype)
-        .{ "dual_quat",      "src/p3_dual_quat.zig" },
-        .{ "sh",             "src/p3_sh.zig" },
-        .{ "polyroot",       "src/p3_polyroot.zig" },
-        .{ "quasirandom",    "src/p3_quasirandom.zig" },
-        .{ "archetype",      "src/p3_archetype.zig" },
-        .{ "procedural_mesh","src/p3_procedural_mesh.zig" },
-        .{ "vision",         "src/p3_vision.zig" },
-        .{ "obj_loader",     "src/p3_obj_loader.zig" },
-        .{ "vehicle_physics","src/p3_vehicle_physics.zig" },
-        .{ "texture",        "src/p3_texture.zig" },
-        .{ "character_physics","src/p3_character_physics.zig" },
-        .{ "pbr",            "src/p3_pbr.zig" },
-        .{ "skeletal",       "src/p3_skeletal.zig" },
-        .{ "launcher_core",  "src/p3_launcher_core.zig" },
-        .{ "launcher_ui",    "src/p3_launcher_ui.zig" },
-        .{ "o3de_manifest",     "src/p3_o3de_manifest.zig" },
-        .{ "o3de_builder",      "src/p3_o3de_builder.zig" },
-        .{ "o3de_spawnable",    "src/p3_o3de_spawnable.zig" },
+        .{ "dual_quat", "src/p3_dual_quat.zig" },
+        .{ "sh", "src/p3_sh.zig" },
+        .{ "polyroot", "src/p3_polyroot.zig" },
+        .{ "quasirandom", "src/p3_quasirandom.zig" },
+        .{ "archetype", "src/p3_archetype.zig" },
+        .{ "procedural_mesh", "src/p3_procedural_mesh.zig" },
+        .{ "vision", "src/p3_vision.zig" },
+        .{ "obj_loader", "src/p3_obj_loader.zig" },
+        .{ "vehicle_physics", "src/p3_vehicle_physics.zig" },
+        .{ "texture", "src/p3_texture.zig" },
+        .{ "character_physics", "src/p3_character_physics.zig" },
+        .{ "pbr", "src/p3_pbr.zig" },
+        .{ "skeletal", "src/p3_skeletal.zig" },
+        .{ "launcher_core", "src/p3_launcher_core.zig" },
+        .{ "launcher_ui", "src/p3_launcher_ui.zig" },
+        .{ "o3de_manifest", "src/p3_o3de_manifest.zig" },
+        .{ "o3de_builder", "src/p3_o3de_builder.zig" },
+        .{ "o3de_spawnable", "src/p3_o3de_spawnable.zig" },
         .{ "o3de_asset_system", "src/p3_o3de_asset_system.zig" },
-        .{ "o3de_serialize",    "src/p3_o3de_serialize.zig" },
-        .{ "o3de_viewport",     "src/p3_o3de_viewport.zig" },
+        .{ "o3de_serialize", "src/p3_o3de_serialize.zig" },
+        .{ "o3de_viewport", "src/p3_o3de_viewport.zig" },
     };
 
     // --- Phase 6 modules (need stubs for testing without GPU) ---
     const rt_modules = .{
         .{ "gpu_rt", "src/p3_gpu_rt.zig" },
-        .{ "input",  "src/p3_input.zig" },
-        .{ "app",    "src/p3_app.zig" },
-        .{ "root",   "src/root.zig" },
+        .{ "input", "src/p3_input.zig" },
+        .{ "app", "src/p3_app.zig" },
+        .{ "root", "src/root.zig" },
     };
 
     // ========================================================
@@ -227,7 +227,8 @@ pub fn build(b: *std.Build) void {
         addP3Imports(b, exe, lib_modules, rt_modules);
         exe.root_module.addImport("zgpu", zgpu_stub);
         exe.root_module.addImport("zglfw", zglfw_stub);
-        b.installArtifact(exe);
+        const install_exe = b.addInstallArtifact(exe, .{});
+        b.getInstallStep().dependOn(&install_exe.step);
 
         const p3_step = b.step("p3", "Build P³ Engine (headless stubs)");
         p3_step.dependOn(&exe.step);
@@ -236,6 +237,10 @@ pub fn build(b: *std.Build) void {
         if (b.args) |args| run_cmd.addArgs(args);
         const run_step = b.step("run", "Run P³ Engine (stubs)");
         run_step.dependOn(&run_cmd.step);
+
+        const release_step = b.step("release", "Run release validation and build the engine artifact");
+        release_step.dependOn(test_step);
+        release_step.dependOn(&install_exe.step);
     }
 
     // ========================================================
@@ -730,8 +735,8 @@ pub fn build(b: *std.Build) void {
     // TARGET 12: p3-launcher (P3 Engine Launcher)
     // ========================================================
     // Polnostyu novyy launcher na Zig/raylib, zamenyaet O3DE binarniki.
-    // zig build launcher        
-    // zig build run-launcher   
+    // zig build launcher
+    // zig build run-launcher
     // ========================================================
     {
         const launcher_exe = b.addExecutable(.{
