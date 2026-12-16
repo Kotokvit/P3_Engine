@@ -37,7 +37,29 @@ void P3_Cursor_IncrementVisibleCounter(void* ptr);
 void P3_Cursor_DecrementVisibleCounter(void* ptr);
 bool P3_Cursor_IsUiCursorVisible(const void* ptr);
 
-// 5. Трансформации (PGL4 на S³) и Сущности
+// 5. P³/PGL4 native SIMD kernel ABI
+
+typedef struct P3HomVec4F64 {
+    double x;
+    double y;
+    double z;
+    double w;
+} P3HomVec4F64;
+
+typedef struct P3PGL4F64 {
+    double data[16];
+} P3PGL4F64;
+
+void p3_pgl4_apply(const P3PGL4F64* matrix,
+                   const P3HomVec4F64* point,
+                   P3HomVec4F64* output);
+
+bool p3_pgl4_apply_batch(const P3PGL4F64* matrix,
+                         const P3HomVec4F64* input,
+                         P3HomVec4F64* output,
+                         uint64_t count);
+
+// 6. Трансформации сущностей (PGL4 на S³) и Сущности
 void* P3_Transform_Create(uint64_t entity_id);
 void P3_Transform_Destroy(void* ptr);
 void P3_Transform_SetLocalTranslation(void* ptr, float x, float y, float z);

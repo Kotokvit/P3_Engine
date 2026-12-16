@@ -332,6 +332,33 @@ pub const PGL4 = struct {
         return HomVec4.init(result[0], result[1], result[2], result[3]);
     }
 
+    /// SIMD P³ kernel for PGL4 × HomVec4.
+    /// Uses one F64x4 dot-product per matrix row and is the preferred
+    /// native hot path for renderer, ECS and physics batch transforms.
+    pub fn applySimd(self: PGL4, v: HomVec4) HomVec4 {
+        const input = f64x4(v.x, v.y, v.z, v.w);
+        var output = [_]f64{0} ** 4;
+        inline for (0..4) |row| {
+            const matrix_row = f64x4(
+                self.get(row, 0),
+                self.get(row, 1),
+                self.get(row, 2),
+                self.get(row, 3),
+            );
+            output[row] = simdDot4f64(matrix_row, input);
+        }
+        return HomVec4.init(output[0], output[1], output[2], output[3]);
+    }
+
+    /// Batch SIMD boundary. Input and output buffers must have equal lengths.
+    pub fn applyBatch(self: PGL4, input: []const HomVec4, output: []HomVec4) bool {
+        if (input.len != output.len) return false;
+        for (input, 0..) |point, i| {
+            output[i] = self.applySimd(point);
+        }
+        return true;
+    }
+
     /// Матричное умножение: A · B (композиция PGL(4))
     pub fn mul(a: PGL4, b: PGL4) PGL4 {
         var result: PGL4 = undefined;
@@ -465,6 +492,47 @@ pub const PGL4 = struct {
     }
 };
 
+/// C-ABI layout for P³ kernel integrations.
+pub const P3HomVec4F64 = extern struct {
+    x: f64,
+    y: f64,
+    z: f64,
+    w: f64,
+};
+
+pub const P3PGL4F64 = extern struct {
+    data: [16]f64,
+};
+
+pub export fn p3_pgl4_apply(
+    matrix: *const P3PGL4F64,
+    point: *const P3HomVec4F64,
+    out: *P3HomVec4F64,
+) void {
+    const m = PGL4{ .data = matrix.data };
+    const v = HomVec4.init(point.x, point.y, point.z, point.w);
+    const result = m.applySimd(v);
+    out.* = .{ .x = result.x, .y = result.y, .z = result.z, .w = result.w };
+}
+
+pub export fn p3_pgl4_apply_batch(
+    matrix: *const P3PGL4F64,
+    input: *const P3HomVec4F64,
+    output: *P3HomVec4F64,
+    count: usize,
+) bool {
+    const m = PGL4{ .data = matrix.data };
+    var i: usize = 0;
+    while (i < count) : (i += 1) {
+        const point_ptr: *const P3HomVec4F64 = @ptrFromInt(@intFromPtr(input) + i * @sizeOf(P3HomVec4F64));
+        const output_ptr: *P3HomVec4F64 = @ptrFromInt(@intFromPtr(output) + i * @sizeOf(P3HomVec4F64));
+        const v = HomVec4.init(point_ptr.x, point_ptr.y, point_ptr.z, point_ptr.w);
+        const result = m.applySimd(v);
+        output_ptr.* = .{ .x = result.x, .y = result.y, .z = result.z, .w = result.w };
+    }
+    return true;
+}
+
 /// Конструктор PGL4 с comptime-проверкой det ≠ 0
 /// Матрица должна быть comptime-known для проверки.
 /// Если матрица runtime — используй PGL4.fromRowMajor() + runtime assert.
@@ -475,23 +543,15 @@ pub fn pglFromHomogeneous(comptime m: [4][4]f64) PGL4 {
         var det_val: f64 = 0;
         // Laplace expansion along first row
         // We need the full 4×4 det from the raw array
-        det_val = m[0][0] * (
-            m[1][1] * (m[2][2] * m[3][3] - m[2][3] * m[3][2]) -
+        det_val = m[0][0] * (m[1][1] * (m[2][2] * m[3][3] - m[2][3] * m[3][2]) -
             m[1][2] * (m[2][1] * m[3][3] - m[2][3] * m[3][1]) +
-            m[1][3] * (m[2][1] * m[3][2] - m[2][2] * m[3][1])
-        ) - m[0][1] * (
-            m[1][0] * (m[2][2] * m[3][3] - m[2][3] * m[3][2]) -
+            m[1][3] * (m[2][1] * m[3][2] - m[2][2] * m[3][1])) - m[0][1] * (m[1][0] * (m[2][2] * m[3][3] - m[2][3] * m[3][2]) -
             m[1][2] * (m[2][0] * m[3][3] - m[2][3] * m[3][0]) +
-            m[1][3] * (m[2][0] * m[3][2] - m[2][2] * m[3][0])
-        ) + m[0][2] * (
-            m[1][0] * (m[2][1] * m[3][3] - m[2][3] * m[3][1]) -
+            m[1][3] * (m[2][0] * m[3][2] - m[2][2] * m[3][0])) + m[0][2] * (m[1][0] * (m[2][1] * m[3][3] - m[2][3] * m[3][1]) -
             m[1][1] * (m[2][0] * m[3][3] - m[2][3] * m[3][0]) +
-            m[1][3] * (m[2][0] * m[3][1] - m[2][1] * m[3][0])
-        ) - m[0][3] * (
-            m[1][0] * (m[2][1] * m[3][2] - m[2][2] * m[3][1]) -
+            m[1][3] * (m[2][0] * m[3][1] - m[2][1] * m[3][0])) - m[0][3] * (m[1][0] * (m[2][1] * m[3][2] - m[2][2] * m[3][1]) -
             m[1][1] * (m[2][0] * m[3][2] - m[2][2] * m[3][0]) +
-            m[1][2] * (m[2][0] * m[3][1] - m[2][1] * m[3][0])
-        );
+            m[1][2] * (m[2][0] * m[3][1] - m[2][1] * m[3][0]));
         if (@abs(det_val) < 1e-10) {
             @compileError("PGL4: singular matrix (det ≈ 0). Not in GL(4,R).");
         }
@@ -622,9 +682,9 @@ pub fn deformedTensorProduct(x: PGL4, y: PGL4, epsilon: f64) PGL4 {
 /// Column-major: last column = [tx, ty, tz, 1]
 pub fn pglTranslate(tx: f64, ty: f64, tz: f64) PGL4 {
     return PGL4.init(.{
-        1, 0, 0, 0,  // col 0
-        0, 1, 0, 0,  // col 1
-        0, 0, 1, 0,  // col 2
+        1, 0, 0, 0, // col 0
+        0, 1, 0, 0, // col 1
+        0, 0, 1, 0, // col 2
         tx, ty, tz, 1, // col 3 (translation)
     });
 }
@@ -633,10 +693,10 @@ pub fn pglTranslate(tx: f64, ty: f64, tz: f64) PGL4 {
 /// Column-major: diagonal
 pub fn pglScale(sx: f64, sy: f64, sz: f64) PGL4 {
     return PGL4.init(.{
-        sx, 0,  0,  0,  // col 0
-        0,  sy, 0,  0,  // col 1
-        0,  0,  sz, 0,  // col 2
-        0,  0,  0,  1,  // col 3
+        sx, 0, 0, 0, // col 0
+        0, sy, 0, 0, // col 1
+        0, 0, sz, 0, // col 2
+        0, 0, 0, 1, // col 3
     });
 }
 
@@ -647,10 +707,10 @@ pub fn pglRotateZ(angle: f64) PGL4 {
     const c = @cos(angle);
     const s = @sin(angle);
     return PGL4.init(.{
-        c,  s, 0, 0,  // col 0
-        -s, c, 0, 0,  // col 1
-        0,  0, 1, 0,  // col 2
-        0,  0, 0, 1,  // col 3
+        c, s, 0, 0, // col 0
+        -s, c, 0, 0, // col 1
+        0, 0, 1, 0, // col 2
+        0, 0, 0, 1, // col 3
     });
 }
 
@@ -822,6 +882,40 @@ test "PGL4: rotation preserves norm" {
     try std.testing.expectApproxEqAbs(n_before, n_after, 1e-10);
 }
 
+test "PGL4: SIMD apply and batch match scalar apply" {
+    const M = pglFromHomogeneous(.{
+        .{ 2, 1, 0, 3 },
+        .{ 0, 4, 1, 2 },
+        .{ 1, 0, 5, 1 },
+        .{ 0, 2, 0, 6 },
+    });
+    const input = [_]HomVec4{
+        HomVec4.init(1, 2, 3, 4),
+        HomVec4.init(-2, 0.5, 3.25, 1),
+    };
+    var output = [_]HomVec4{ HomVec4.zero(), HomVec4.zero() };
+    try std.testing.expect(M.applyBatch(&input, &output));
+    for (input, 0..) |point, i| {
+        const scalar = M.apply(point);
+        const simd = M.applySimd(point);
+        try std.testing.expectApproxEqAbs(output[i].x, scalar.x, 1e-12);
+        try std.testing.expectApproxEqAbs(output[i].y, scalar.y, 1e-12);
+        try std.testing.expectApproxEqAbs(output[i].z, scalar.z, 1e-12);
+        try std.testing.expectApproxEqAbs(output[i].w, scalar.w, 1e-12);
+        try std.testing.expectApproxEqAbs(simd.x, scalar.x, 1e-12);
+        try std.testing.expectApproxEqAbs(simd.y, scalar.y, 1e-12);
+        try std.testing.expectApproxEqAbs(simd.z, scalar.z, 1e-12);
+        try std.testing.expectApproxEqAbs(simd.w, scalar.w, 1e-12);
+    }
+}
+
+test "PGL4: SIMD batch rejects mismatched buffers" {
+    const M = PGL4.identity();
+    const input = [_]HomVec4{HomVec4.init(1, 0, 0, 1)};
+    var output = [_]HomVec4{ HomVec4.zero(), HomVec4.zero() };
+    try std.testing.expect(!M.applyBatch(&input, &output));
+}
+
 test "SIMD: dot4 and normalize" {
     const a = f32x4(1, 0, 0, 0);
     const b = f32x4(1, 0, 0, 0);
@@ -840,9 +934,9 @@ test "CORDIC inverse sqrt" {
 
 test "Resonance J = A − Aᵀ is antisymmetric" {
     const A = PGL4.init(.{
-        1, 2, 3, 4,
-        5, 6, 7, 8,
-        9, 10, 11, 12,
+        1,  2,  3,  4,
+        5,  6,  7,  8,
+        9,  10, 11, 12,
         13, 14, 15, 16,
     });
     const J = computeResonance(A);
@@ -857,10 +951,10 @@ test "Resonance J = A − Aᵀ is antisymmetric" {
 
 test "Projector Π_Λ is idempotent: Π² = Π" {
     const Jc = PGL4.init(.{
-        0, 1, 0, 0,
-        -1, 0, 0, 0,
-        0, 0, 0, 1,
-        0, 0, -1, 0,
+        0,  1, 0,  0,
+        -1, 0, 0,  0,
+        0,  0, 0,  1,
+        0,  0, -1, 0,
     });
     const Pi = computeProjector(Jc, 1e-8);
     const Pi2 = PGL4.mul(Pi, Pi);
