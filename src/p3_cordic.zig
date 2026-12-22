@@ -176,7 +176,8 @@ pub fn circularVectoring(y_in: f32, x_in: f32) PolarF32 {
     if (x < 0) {
         x = -x;
         y = -y;
-        angle_offset = math.pi;
+        // Канонический диапазон [-π, π]: верхняя половина → +π, нижняя → -π
+        angle_offset = if (y_in > 0) math.pi else -math.pi;
     }
 
     var z: f32 = 0;
@@ -666,6 +667,150 @@ pub fn dualSqrt(x: DualF32) DualF32 {
 }
 
 // =============================================================================
+// 8b. F64 CORDIC — бездрейфовая тригонометрия для Шага 2 (p3_observer.zig)
+// =============================================================================
+//
+// f32-версия (24 итерации) даёт ошибку ~1e-4 rad ≈ 20″ — на дистанции 1 пк
+// шум в 20 раз больше классического сигнала параллакса 1″. Астрономия
+// (параллакс, линии визирования, калибровка по двойным отношениям) требует
+// f64: 53 итерации, ошибка ≤ 1e-13 rad (~0.02 мс дуги).
+//
+// API зеркален f32-версии: circularRotation64 / circularVectoring64 / sin64 /
+// cos64 / atan2_64. Таблицы — comptime, полная точность f64.
+
+pub const ITERS_F64: usize = 53;
+
+/// Gain K_n для 53 итераций (сошёлся до предела f64: ∏√(1+2^{-2i})).
+pub const CIRCULAR_GAIN_F64: f64 = 1.6467602581210656;
+
+/// 1/K — константа коррекции gain (pre-scaling стартового вектора).
+pub const CIRCULAR_GAIN_INV_F64: f64 = 1.0 / CIRCULAR_GAIN_F64;
+
+/// Конвергентная зона circular CORDIC в f64: |z| ≤ π/2.
+pub const CIRCULAR_CONV_ZONE_F64: f64 = math.pi / 2.0;
+
+/// atan(2^{-i}) для i = 0..52 — comptime-таблица полной точности f64.
+pub const ATAN_TABLE_F64: [ITERS_F64]f64 = blk: {
+    var t: [ITERS_F64]f64 = undefined;
+    var p: f64 = 1.0;
+    for (0..ITERS_F64) |i| {
+        t[i] = math.atan(p);
+        p *= 0.5;
+    }
+    break :blk t;
+};
+
+/// 2^{-i} для i = 0..52.
+pub const POW2_NEG_F64: [ITERS_F64]f64 = blk: {
+    var t: [ITERS_F64]f64 = undefined;
+    var p: f64 = 1.0;
+    for (0..ITERS_F64) |i| {
+        t[i] = p;
+        p *= 0.5;
+    }
+    break :blk t;
+};
+
+/// Результат circular CORDIC f64: (cos θ, sin θ) одновременно.
+pub const SinCos64 = struct { cos: f64, sin: f64 };
+
+/// Результат CORDIC f64 atan2: (angle, magnitude).
+pub const Polar64 = struct { angle: f64, magnitude: f64 };
+
+/// Circular CORDIC rotation mode в f64: вычисляет (cos θ, sin θ).
+pub fn circularRotation64(theta: f64) SinCos64 {
+    var angle = theta;
+    var sign_flip = false;
+
+    if (angle > CIRCULAR_CONV_ZONE_F64) {
+        angle = math.pi - angle;
+        sign_flip = true;
+    } else if (angle < -CIRCULAR_CONV_ZONE_F64) {
+        angle = -math.pi - angle;
+        sign_flip = true;
+    }
+
+    var x: f64 = CIRCULAR_GAIN_INV_F64;
+    var y: f64 = 0.0;
+    var z: f64 = angle;
+
+    for (0..ITERS_F64) |i| {
+        const sigma: f64 = if (z >= 0) 1.0 else -1.0;
+        const x_new = x - sigma * POW2_NEG_F64[i] * y;
+        const y_new = y + sigma * POW2_NEG_F64[i] * x;
+        const z_new = z - sigma * ATAN_TABLE_F64[i];
+        x = x_new;
+        y = y_new;
+        z = z_new;
+    }
+
+    if (sign_flip) return .{ .cos = -x, .sin = y };
+    return .{ .cos = x, .sin = y };
+}
+
+/// sin(θ) в f64 через CORDIC.
+pub fn sin64(theta: f64) f64 {
+    var a = @mod(theta, 2.0 * math.pi);
+    if (a > math.pi) a -= 2.0 * math.pi;
+    if (a < -math.pi) a += 2.0 * math.pi;
+    return circularRotation64(a).sin;
+}
+
+/// cos(θ) в f64 через CORDIC.
+pub fn cos64(theta: f64) f64 {
+    var a = @mod(theta, 2.0 * math.pi);
+    if (a > math.pi) a -= 2.0 * math.pi;
+    if (a < -math.pi) a += 2.0 * math.pi;
+    return circularRotation64(a).cos;
+}
+
+/// Circular CORDIC vectoring mode в f64: atan2(y, x) и √(x² + y²).
+pub fn circularVectoring64(y_in: f64, x_in: f64) Polar64 {
+    if (x_in == 0 and y_in == 0) return .{ .angle = 0, .magnitude = 0 };
+    if (x_in == 0) {
+        if (y_in > 0) return .{ .angle = math.pi / 2.0, .magnitude = @abs(y_in) };
+        return .{ .angle = -math.pi / 2.0, .magnitude = @abs(y_in) };
+    }
+    if (y_in == 0) {
+        if (x_in > 0) return .{ .angle = 0, .magnitude = x_in };
+        return .{ .angle = math.pi, .magnitude = -x_in };
+    }
+
+    var x = x_in;
+    var y = y_in;
+    var angle_offset: f64 = 0;
+
+    if (x < 0) {
+        x = -x;
+        y = -y;
+        // Канонический диапазон [-π, π]: верхняя половина → +π, нижняя → -π
+        angle_offset = if (y_in > 0) math.pi else -math.pi;
+    }
+
+    var z: f64 = 0;
+
+    for (0..ITERS_F64) |i| {
+        const sigma: f64 = if (y <= 0) 1.0 else -1.0;
+        const x_new = x - sigma * POW2_NEG_F64[i] * y;
+        const y_new = y + sigma * POW2_NEG_F64[i] * x;
+        const z_new = z - sigma * ATAN_TABLE_F64[i];
+        x = x_new;
+        y = y_new;
+        z = z_new;
+    }
+
+    return .{
+        .angle = z + angle_offset,
+        .magnitude = x * CIRCULAR_GAIN_INV_F64,
+    };
+}
+
+/// atan2(y, x) в f64 через CORDIC.
+pub fn atan2_64(y: f64, x: f64) f64 {
+    return circularVectoring64(y, x).angle;
+}
+
+// =============================================================================
 // 9. ТЕСТЫ
 // =============================================================================
 
@@ -786,4 +931,42 @@ test "CORDIC: sinh/cosh identity" {
 test "CORDIC: invSqrt accuracy" {
     try std.testing.expectApproxEqAbs(invSqrt(4.0), 0.5, 1e-3);
     try std.testing.expectApproxEqAbs(invSqrt(2.0) * 2.0, 1.41421356, 1e-3);
+}
+
+// --- f64 CORDIC: верификация бездрейфовости (Шаг 2) ---
+
+test "CORDIC f64: sin/cos vs std, точность 1e-12" {
+    const angles = [_]f64{ 0, 0.1, 0.5, 1.0, 1.5, math.pi / 4.0, math.pi / 3.0, math.pi / 2.0, 2.0, 3.0 };
+    for (angles) |a| {
+        try std.testing.expectApproxEqAbs(sin64(a), @sin(a), 1e-12);
+        try std.testing.expectApproxEqAbs(cos64(a), @cos(a), 1e-12);
+    }
+    const sc = circularRotation64(0.7);
+    try std.testing.expectApproxEqAbs(sc.sin * sc.sin + sc.cos * sc.cos, 1.0, 1e-14);
+}
+
+test "CORDIC f64: atan2 все квадранты и согласие с @atan2" {
+    try std.testing.expectApproxEqAbs(atan2_64(1.0, 1.0), math.pi / 4.0, 1e-12);
+    try std.testing.expectApproxEqAbs(atan2_64(1.0, -1.0), 3.0 * math.pi / 4.0, 1e-12);
+    try std.testing.expectApproxEqAbs(atan2_64(-1.0, -1.0), -3.0 * math.pi / 4.0, 1e-12);
+    try std.testing.expectApproxEqAbs(atan2_64(-1.0, 1.0), -math.pi / 4.0, 1e-12);
+    try std.testing.expectApproxEqAbs(atan2_64(1.0, 0.0), math.pi / 2.0, 1e-12);
+    try std.testing.expectApproxEqAbs(atan2_64(0.0, -5.0), math.pi, 1e-12);
+
+    var i: usize = 0;
+    while (i < 64) : (i += 1) {
+        const t = @as(f64, @floatFromInt(i)) * (2.0 * math.pi / 64.0);
+        const y = @sin(t);
+        const x = @cos(t);
+        // канонический диапазон atan2: [-π, π]
+        const tc = if (t > math.pi) t - 2.0 * math.pi else t;
+        try std.testing.expectApproxEqAbs(atan2_64(y, x), tc, 1e-12);
+    }
+}
+
+test "CORDIC f64: классический параллакс 1 пк / 1 а.е. = 1.000 угл. сек" {
+    const au_m: f64 = 149_597_870_700.0;
+    const pc_m: f64 = 3.0856775814913673e16;
+    const arcsec = atan2_64(au_m, pc_m) * 206264.80624709636;
+    try std.testing.expectApproxEqAbs(arcsec, 1.0, 1e-8);
 }
