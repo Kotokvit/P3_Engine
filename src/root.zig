@@ -12,6 +12,7 @@ const std = @import("std");
 pub const math = @import("p3_math.zig");
 pub const kernel = @import("p3_kernel.zig");
 pub const scale = @import("p3_scale.zig");
+pub const astro = @import("p3_astro.zig");
 pub const causal = @import("p3_causal.zig");
 pub const poler = @import("p3_poler.zig");
 pub const optics = @import("p3_null_fluid.zig");
@@ -50,6 +51,7 @@ pub const p3 = struct {
     pub const math = @import("p3_math.zig");
     pub const kernel = @import("p3_kernel.zig");
     pub const scale = @import("p3_scale.zig");
+    pub const astro = @import("p3_astro.zig");
     pub const causal = @import("p3_causal.zig");
     pub const poler = @import("p3_poler.zig");
     pub const optics = @import("p3_null_fluid.zig");
@@ -105,6 +107,11 @@ pub const Uuid = math.Uuid;
 // Astrophysics & Scale Primitives
 pub const PlanetScale = scale.PlanetScale;
 pub const AstronomyTools = scale.AstronomyTools;
+
+// Drift-free Astro Core (Step 1): int64-чанки + орбиты Кеплера
+pub const P3Vec3 = astro.P3Vec3;
+pub const KeplerOrbit = astro.KeplerOrbit;
+pub const PlanetBody = astro.PlanetBody;
 
 // Physical & Dispersive Optics
 pub const DrudeReflectorOptics = optics.DrudeReflectorOptics;
