@@ -42,6 +42,8 @@ pub fn build(b: *std.Build) void {
         .{ "raylib", "src/p3_raylib.zig" },
         .{ "quaternion", "src/p3_quaternion.zig" },
         .{ "scale", "src/p3_scale.zig" },
+        // Phase 11: Drift-free Astro Core (Step 1 of the 4-step astro-geo framework)
+        .{ "astro", "src/p3_astro.zig" },
         .{ "invariant", "src/p3_invariant.zig" },
         .{ "algebra", "src/p3_algebra.zig" },
         .{ "ecs", "src/p3_ecs.zig" },
